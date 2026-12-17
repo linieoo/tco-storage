@@ -7,13 +7,13 @@ from datetime import datetime, timedelta
 from ..models import DataObject, get_setting
 
 VERSION_PATTERNS = [
-    r"[ _-]?\(\d+\)$",               # отчёт (2)
-    r"[ _-]?(копия|copy)( \d+)?$",   # отчёт - копия
-    r"[ _-]v\d+(\.\d+)?$",           # отчёт_v3
-    r"[ _-]ver\d+$",
-    r"[ _-](final|финал|итог|new|old|старый|исправл\w*)$",
-    r"[ _-]\d{4}[-_.]?\d{2}[-_.]?\d{2}$",  # отчёт_2024-05-01
-    r"[ _-]ред\d+$",
+    r"[\s_-]*\(\d+\)$",               # отчёт (2)
+    r"[\s_-]*(копия|copy)[\s_-]*\d*$",   # отчёт - копия
+    r"[\s_-]+v\d+(\.\d+)?$",           # отчёт_v3
+    r"[\s_-]+ver\d+$",
+    r"[\s_-]+(final|финал|итог|new|old|старый|исправл\w*)$",
+    r"[\s_-]+\d{4}[-_.]?\d{2}[-_.]?\d{2}$",  # отчёт_2024-05-01
+    r"[\s_-]+ред\d+$",
 ]
 _VERSION_RE = [re.compile(p, re.IGNORECASE) for p in VERSION_PATTERNS]
 
