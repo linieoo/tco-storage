@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Журнал{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="mb-0">Журнал доступа и изменений</h1>
+  <div><a class="btn btn-sm btn-accent" href="{{ url_for('audit.eco_report') }}" target="_blank">Отчёт об экологичности</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('audit.export_log', **args.to_dict()) }}">Выгрузить журнал (CSV)</a></div>
+</div>
+<form class="card card-body py-2 mb-3" method="get"><div class="row g-2 align-items-end">
+  <div class="col-md-3"><label class="form-label small mb-0">Пользователь</label><select name="user" class="form-select form-select-sm"><option value="">все</option>
+    {% for u in users %}<option {% if args.get('user') == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small mb-0">Действие</label><select name="action" class="form-select form-select-sm"><option value="">все</option>
+    {% for a in actions %}<option {% if args.get('action') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><label class="form-label small mb-0">С</label><input type="date" name="date_from" class="form-control form-control-sm" value="{{ args.get('date_from', '') }}"></div>
+  <div class="col-md-2"><label class="form-label small mb-0">По</label><input type="date" name="date_to" class="form-control form-control-sm" value="{{ args.get('date_to', '') }}"></div>
+  <div class="col-md-2"><button class="btn btn-sm btn-accent">Показать</button></div></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0">
+<thead><tr><th>#</th><th>Время</th><th>Пользователь</th><th>Действие</th><th>Сущность</th><th>Детали</th><th>IP</th></tr></thead>
+<tbody>{% for l in pagination.items %}<tr><td>{{ l.id }}</td><td class="text-nowrap">{{ l.ts|dt('%d.%m.%Y %H:%M:%S') }}</td><td>{{ l.user_login }}</td>
+  <td>{{ l.action }}</td><td>{{ l.entity }}{% if l.entity_id %} #{{ l.entity_id }}{% endif %}</td><td class="small">{{ l.details }}</td><td>{{ l.ip }}</td></tr>
+{% else %}<tr><td colspan="7" class="small-muted">Записей нет.</td></tr>{% endfor %}</tbody></table></div></div>
+<p class="small-muted mt-2">Всего записей: {{ pagination.total }} · стр. {{ pagination.page }} из {{ pagination.pages or 1 }}
+{% set a = args.to_dict() %}
+{% if pagination.has_prev %}{% set _ = a.update({'page': pagination.prev_num}) %}<a href="{{ url_for('audit.index', **a) }}">‹ назад</a>{% endif %}
+{% if pagination.has_next %}{% set _ = a.update({'page': pagination.next_num}) %}<a href="{{ url_for('audit.index', **a) }}">вперёд ›</a>{% endif %}</p>
+{% endblock %}

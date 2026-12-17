@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ obj.name }}{% endblock %}
+{% block content %}
+<h1>{{ obj.name }}</h1>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card"><div class="card-body p-0"><table class="table table-sm mb-0">
+    <tr><th style="width:240px">Путь в источнике</th><td>{{ obj.rel_path }}</td></tr>
+    <tr><th>Источник</th><td>{{ obj.source.name if obj.source else 'ручной ввод' }}</td></tr>
+    <tr><th>Тип / категория</th><td>{{ obj.obj_type }} / {{ obj.category }}</td></tr>
+    <tr><th>Подразделение / владелец</th><td>{{ obj.department or '—' }} / {{ obj.owner or '—' }}</td></tr>
+    <tr><th>Объём</th><td>{{ obj.size_bytes|bytes }} ({{ obj.size_bytes }} Б)</td></tr>
+    <tr><th>Создан / изменён / обращение</th><td>{{ obj.created_at|dt }} / {{ obj.modified_at|dt }} / {{ obj.accessed_at|dt }}</td></tr>
+    <tr><th>MD5</th><td><code class="hash">{{ obj.md5 or '—' }}</code></td></tr>
+    <tr><th>SHA-256</th><td><code class="hash">{{ obj.sha256 or '—' }}</code></td></tr>
+    <tr><th>Сжимаемость (выборка 64 КБ)</th><td>{{ obj.compress_ratio|num(3) if obj.compress_ratio is not none else '—' }}</td></tr>
+    <tr><th>Резервная/производная копия</th><td>{{ 'да' if obj.is_backup_copy else 'нет' }}</td></tr>
+    <tr><th>Статус</th><td>{{ obj.status_title }}</td></tr>
+    <tr><th>Примечание</th><td style="white-space:pre-line">{{ obj.notes or '—' }}</td></tr>
+  </table></div></div>
+  {% if editable and obj.status not in ('deleted', 'archived') %}
+  <div class="mt-3 d-flex gap-2 flex-wrap">
+    <a class="btn btn-accent btn-sm" href="{{ url_for('objects.edit', obj_id=obj.id) }}">Редактировать</a>
+    <form method="post" action="{{ url_for('objects.request_lifecycle', obj_id=obj.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="archive">
+      <button class="btn btn-outline-secondary btn-sm">Запросить архивирование</button></form>
+    <form method="post" action="{{ url_for('objects.delete', obj_id=obj.id) }}" data-confirm="{{ 'Удалить запись?' if not obj.source_id else 'Создать заявку на удаление? Файл будет удалён после подтверждения администратором.' }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="delete">
+      <button class="btn btn-outline-danger btn-sm">{{ 'Удалить запись' if not obj.source_id else 'Запросить удаление' }}</button></form>
+    {% if current_user.role in ('steward', 'admin') and same %}
+    <form method="post" action="{{ url_for('objects.confirm_duplicate', obj_id=obj.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-warning btn-sm">Подтвердить как дубликат</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-header">Объекты с тем же содержимым (SHA-256)</div>
+      <ul class="list-group list-group-flush">{% for s in same %}
+        <li class="list-group-item small"><a href="{{ url_for('objects.detail', obj_id=s.id) }}">{{ s.rel_path }}</a> · {{ s.status_title }}</li>
+      {% else %}<li class="list-group-item small-muted">Совпадений нет</li>{% endfor %}</ul></div>
+    <div class="card"><div class="card-header">Заявки жизненного цикла</div>
+      <ul class="list-group list-group-flush">{% for r in requests %}
+        <li class="list-group-item small">#{{ r.id }} · {{ 'удаление' if r.kind == 'delete' else 'архивирование' }} · {{ r.status }} · {{ r.created_at|dt }}{% if r.result %}<br>{{ r.result }}{% endif %}</li>
+      {% else %}<li class="list-group-item small-muted">Заявок нет</li>{% endfor %}</ul></div>
+  </div>
+</div>
+{% endblock %}

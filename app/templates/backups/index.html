@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Резервные копии{% endblock %}
+{% block content %}
+<h1>Резервное копирование и восстановление</h1>
+<form class="card card-body mb-3" method="post" action="{{ url_for('backups.run') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small mb-0">Источник</label><select name="source_id" class="form-select form-select-sm">
+      {% for s in sources %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small mb-0">Тип копии</label><select name="kind" class="form-select form-select-sm">
+      <option value="full">полная</option><option value="incremental">инкрементальная</option></select></div>
+    <div class="col-md-3"><button class="btn btn-sm btn-accent">Создать копию</button></div>
+  </div>
+  <p class="small-muted mb-0 mt-2">Инкрементальная копия сохраняет только файлы, изменившиеся после последней копии цепочки. В каждую копию включается снимок БД системы.</p>
+</form>
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>#</th><th>Тип</th><th>Родитель</th><th>Источник</th><th>Создана</th><th class="num">Файлов в манифесте</th><th class="num">Скопировано</th><th class="num">Объём</th><th class="num">Время, с</th><th>Проверка целостности</th><th></th></tr></thead>
+<tbody>{% for b in backups %}<tr><td>{{ b.id }}</td><td>{{ 'полная' if b.kind == 'full' else 'инкрементальная' }}</td><td>{{ b.parent_id or '—' }}</td>
+  <td>{{ b.source.name }}</td><td>{{ b.created_at|dt }}</td><td class="num">{{ b.files_total }}</td><td class="num">{{ b.files_stored }}</td>
+  <td class="num">{{ b.bytes_stored|bytes }}</td><td class="num">{{ b.seconds|num(2) }}</td>
+  <td class="small">{% if b.verify_ok is none %}не проверялась{% elif b.verify_ok %}<span class="text-success">✔ {{ b.verify_message }}</span>{% else %}<span class="text-danger">✖ {{ b.verify_message }}</span>{% endif %}
+    {% if b.verified_at %}<br>{{ b.verified_at|dt }}{% endif %}</td>
+  <td class="text-nowrap">{% if b.status == 'ok' %}
+    <form class="d-inline" method="post" action="{{ url_for('backups.verify', bid=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Проверить</button></form>
+    <form class="d-inline" method="post" action="{{ url_for('backups.restore', bid=b.id) }}" data-confirm="Восстановить состояние на момент копии #{{ b.id }} в отдельный каталог?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-accent">Восстановить</button></form>
+  {% else %}{{ b.status }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="11" class="small-muted">Копий ещё нет.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

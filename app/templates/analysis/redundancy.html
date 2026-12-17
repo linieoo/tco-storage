@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Избыточность{% endblock %}
+{% block content %}
+<h1>Избыточность и тёмные данные</h1>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi"><div class="label">Полные дубликаты</div>
+    <div class="value">{{ rep.duplicate_bytes|bytes }}</div><div class="sub">{{ rep.duplicate_files }} лишних копий в {{ rep.duplicates|length }} группах</div></div></div>
+  <div class="col-md-3"><div class="card kpi"><div class="label">Устаревшие версии</div>
+    <div class="value">{{ rep.version_bytes|bytes }}</div><div class="sub">{{ rep.version_files }} файлов в {{ rep.versions|length }} группах</div></div></div>
+  <div class="col-md-3"><div class="card kpi"><div class="label">Тёмные данные</div>
+    <div class="value">{{ rep.dark_bytes|bytes }}</div><div class="sub">{{ rep.dark_files }} файлов без обращений</div></div></div>
+  <div class="col-md-3"><div class="card kpi"><div class="label">Высвобождаемый объём</div>
+    <div class="value">{{ (rep.freed_delete_bytes + rep.freed_archive_bytes)|bytes }}</div>
+    <div class="sub">удаление {{ rep.freed_delete_bytes|bytes }} · архив {{ rep.freed_archive_bytes|bytes }}<br>
+      из {{ rep.total_bytes|bytes }} ({{ ((rep.freed_delete_bytes + rep.freed_archive_bytes) / rep.total_bytes)|pct }})</div></div></div>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-cand">Кандидаты ({{ rep.candidates|length }})</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-dup">Дубликаты</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-ver">Версии</button></li>
+</ul>
+<div class="tab-content card card-body border-top-0">
+<div class="tab-pane fade show active" id="t-cand">
+  <div class="table-responsive" style="max-height:560px"><table class="table table-sm">
+  <thead><tr><th>Объект</th><th>Подразделение</th><th class="num">Объём</th><th>Обращение</th><th>Причина</th><th>Рекомендуемое действие</th><th>Эталон</th></tr></thead>
+  <tbody>{% for c in rep.candidates[:400] %}<tr>
+    <td><a href="{{ url_for('objects.detail', obj_id=c.obj.id) }}">{{ c.obj.rel_path }}</a></td><td>{{ c.obj.department }}</td>
+    <td class="num">{{ c.obj.size_bytes|bytes }}</td><td>{{ c.obj.accessed_at|dt('%d.%m.%Y') }}</td><td>{{ c.reason }}</td><td>{{ c.action }}</td>
+    <td class="small">{% if c.ref %}<a href="{{ url_for('objects.detail', obj_id=c.ref.id) }}">{{ c.ref.name }}</a>{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="small-muted">Кандидатов нет.</td></tr>{% endfor %}</tbody></table></div>
+  {% if rep.candidates|length > 400 %}<p class="small-muted">Показаны первые 400 из {{ rep.candidates|length }}.</p>{% endif %}
+</div>
+<div class="tab-pane fade" id="t-dup">
+  {% for g in rep.duplicates[:60] %}
+  <div class="mb-2"><b>{{ g.original.name }}</b> · {{ g.size|bytes }} × {{ g.copies|length + 1 }} · лишнее {{ g.excess_bytes|bytes }} · <code class="hash">{{ g.sha256[:16] }}</code>
+    <ul class="small mb-0"><li>оригинал: {{ g.original.rel_path }}</li>
+    {% for c in g.copies %}<li>{{ c.rel_path }} · {{ c.status_title }}
+      {% if current_user.role in ('steward', 'admin') and c.status == 'active' %}
+      <form class="d-inline" method="post" action="{{ url_for('objects.confirm_duplicate', obj_id=c.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm p-0">подтвердить</button></form>{% endif %}</li>{% endfor %}</ul></div>
+  {% else %}<p class="small-muted">Дубликатов не найдено.</p>{% endfor %}
+</div>
+<div class="tab-pane fade" id="t-ver">
+  {% for g in rep.versions[:60] %}
+  <div class="mb-2"><b>{{ g.base }}</b> в «{{ g.folder }}» · лишнее {{ g.excess_bytes|bytes }}
+    <ul class="small mb-0"><li>актуальная: {{ g.latest.name }} ({{ g.latest.modified_at|dt('%d.%m.%Y') }})</li>
+    {% for o in g.older %}<li>{{ o.name }} ({{ o.modified_at|dt('%d.%m.%Y') }}, {{ o.size_bytes|bytes }})</li>{% endfor %}</ul></div>
+  {% else %}<p class="small-muted">Версий не найдено.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

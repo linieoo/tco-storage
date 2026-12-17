@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Тарифы облаков{% endblock %}
+{% block content %}
+<h1>Тарифы облачных объектных хранилищ</h1>
+<p class="small-muted">Цены в рублях с НДС. Используются в расчёте TCO; при изменении тарифа кэш расчётов сбрасывается.</p>
+{% set editable = current_user.role in ('admin', 'steward') %}
+{% for t in tariffs + [None] %}
+{% if t or editable %}
+<form method="post" class="card card-body mb-3" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if t %}<input type="hidden" name="id" value="{{ t.id }}">{% else %}<h2>Новый тариф</h2>{% endif %}
+  <div class="row g-2">
+  {% for key, title, rng in fields %}
+    <div class="{{ 'col-md-4' if rng is none else 'col-md-2' }}"><label class="form-label small mb-0">{{ title }}</label>
+      <input name="{{ key }}" class="form-control form-control-sm" value="{{ (t[key] if t else '') }}" {% if not editable %}readonly{% endif %}></div>
+  {% endfor %}
+  </div>
+  {% if editable %}<div class="mt-2"><button class="btn btn-sm btn-accent">Сохранить</button>{% if t %}<span class="small-muted ms-2">обновлён {{ t.updated_at|dt }}</span>{% endif %}</div>{% endif %}
+</form>
+{% endif %}
+{% endfor %}
+{% endblock %}

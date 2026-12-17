@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+<h1>Пользователи и роли</h1>
+{% for u in users %}<form id="u{{ u.id }}" method="post" action="{{ url_for('admin.update_user', uid=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>{% endfor %}
+<div class="card"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>#</th><th>Логин</th><th>ФИО</th><th>Контакт (расшифрован)</th><th>Последний вход</th><th>Подразделение</th><th>Роль</th><th>Активен</th><th></th></tr></thead>
+<tbody>{% for u in users %}{% set f = 'u' ~ u.id %}<tr>
+  <td>{{ u.id }}</td><td>{{ u.login }}</td><td>{{ u.full_name }}</td><td class="small">{{ u.contact or '—' }}</td><td>{{ u.last_login|dt }}</td>
+  <td><input form="{{ f }}" name="department" class="form-control form-control-sm" value="{{ u.department or '' }}"></td>
+  <td><select form="{{ f }}" name="role" class="form-select form-select-sm">{% for k, v in roles.items() %}<option value="{{ k }}" {% if u.role == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></td>
+  <td><input form="{{ f }}" type="checkbox" class="form-check-input" name="active" {% if u.active %}checked{% endif %}></td>
+  <td><button form="{{ f }}" class="btn btn-sm btn-accent">Сохранить</button></td></tr>{% endfor %}</tbody></table></div></div>
+<p class="small-muted mt-2">Пароли хранятся только в виде хеша scrypt с индивидуальной солью; контактные данные — в зашифрованном виде (Fernet).</p>
+{% endblock %}

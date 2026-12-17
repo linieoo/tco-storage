@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Редактирование' if obj.id else 'Новый объект' }}{% endblock %}
+{% macro val(name, default) -%}{{ form.get(name) if form.get(name) is not none else default }}{%- endmacro %}
+{% block content %}
+<h1>{{ 'Редактирование объекта' if obj.id else 'Регистрация набора данных' }}</h1>
+<form method="post" class="card card-body" style="max-width:820px" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    <div class="col-md-8"><label class="form-label">Наименование (с расширением)</label>
+      <input name="name" class="form-control" maxlength="256" value="{{ val('name', obj.name or '') }}"></div>
+    <div class="col-md-4"><label class="form-label">Объём, МБ</label>
+      <input name="size_mb" class="form-control" value="{{ val('size_mb', ((obj.size_bytes or 0) / 1048576)|round(3)) }}"></div>
+    <div class="col-md-4"><label class="form-label">Категория</label>
+      <select name="category" class="form-select">{% for c in categories %}
+        <option {% if val('category', obj.category) == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">Подразделение</label>
+      <input name="department" class="form-control" maxlength="64" value="{{ val('department', obj.department or '') }}"></div>
+    <div class="col-md-4"><label class="form-label">Владелец</label>
+      <input name="owner" class="form-control" maxlength="128" value="{{ val('owner', obj.owner or '') }}"></div>
+    <div class="col-md-4"><label class="form-label">Дата создания</label>
+      <input name="created_at" type="date" class="form-control" value="{{ val('created_at', obj.created_at|dt('%Y-%m-%d') if obj.created_at else '') }}"></div>
+    <div class="col-md-4"><label class="form-label">Дата изменения</label>
+      <input name="modified_at" type="date" class="form-control" value="{{ val('modified_at', obj.modified_at|dt('%Y-%m-%d') if obj.modified_at else '') }}"></div>
+    <div class="col-md-4"><label class="form-label">Последнее обращение</label>
+      <input name="accessed_at" type="date" class="form-control" value="{{ val('accessed_at', obj.accessed_at|dt('%Y-%m-%d') if obj.accessed_at else '') }}"></div>
+    <div class="col-12"><label class="form-label">Примечание</label>
+      <textarea name="notes" class="form-control" rows="2" maxlength="2000">{{ val('notes', obj.notes or '') }}</textarea></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-accent">Сохранить</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('objects.detail', obj_id=obj.id) if obj.id else url_for('objects.index') }}">Отмена</a></div>
+</form>
+{% endblock %}

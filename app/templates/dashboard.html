@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Дашборд{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-3">
+  <h1 class="mb-0">Сводная панель</h1>
+  <span class="small-muted">Кэш: {{ cache_backend }}{% if scenario %} · базовый сценарий TCO: «{{ scenario.name }}»{% endif %}</span>
+</div>
+{% if not m.objects %}
+<div class="alert alert-info">Данных пока нет. Подключите источник в разделе «Источники» и выполните инвентаризацию.</div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-xl-3 col-md-6"><div class="card kpi h-100">
+    <div class="label">Интегральный индекс экологичности</div>
+    <div class="index-badge index-{{ cls }}">{{ m.index|num(1) }}</div>
+    <div class="sub">из 100 · {{ cls_title }}</div>
+  </div></div>
+  <div class="col-xl-3 col-md-6"><div class="card kpi h-100">
+    <div class="label">Объекты данных</div><div class="value">{{ m.objects }}</div>
+    <div class="sub">{{ m.total_bytes|bytes }} в активном хранении · всего записей {{ stats.objects_all }}</div>
+    <div class="sub">Пользователей: {{ stats.users }} (активных {{ stats.users_active }})</div>
+  </div></div>
+  <div class="col-xl-3 col-md-6"><div class="card kpi h-100">
+    <div class="label">Избыточность</div>
+    <div class="value">{{ (m.redundancy.duplicate_share + m.redundancy.version_share)|pct }}</div>
+    <div class="sub">дубликаты {{ m.redundancy.duplicate_share|pct }} · версии {{ m.redundancy.version_share|pct }}</div>
+  </div></div>
+  <div class="col-xl-3 col-md-6"><div class="card kpi h-100">
+    <div class="label">Неактуальные данные</div>
+    <div class="value">{{ m.actuality.stale_share|pct }}</div>
+    <div class="sub">тёмные {{ m.actuality.dark_share|pct }} · срок истёк {{ m.actuality.expired_share|pct }}</div>
+  </div></div>
+</div>
+
+{% if split %}
+<div class="card mb-3">
+  <div class="card-header">Стоимость и энергопотребление хранения в год (пересчёт на {{ units.volume_tb|num(1) }} ТБ организации)</div>
+  <div class="card-body p-0"><table class="table table-sm mb-0">
+    <thead><tr><th>Часть данных</th><th class="num">Доля</th><th class="num">Объём, ТБ</th>
+      <th class="num">Локально, ₽/год</th><th class="num">Облако, ₽/год</th><th class="num">Энергия (лок.), кВт·ч/год</th></tr></thead>
+    <tbody>{% for r in split %}<tr><td>{{ r.title }}</td><td class="num">{{ r.share|pct }}</td>
+      <td class="num">{{ r.tb|num(2) }}</td><td class="num">{{ r.onprem|money }}</td>
+      <td class="num">{{ r.cloud|money }}</td><td class="num">{{ r.kwh|num(0) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-footer small-muted">Удельные показатели: локально {{ units.onprem|money }}/ТБ·год, облако (классы) {{ units.cloud|money }}/ТБ·год, {{ units.kwh|num(1) }} кВт·ч/ТБ·год.</div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по категориям</div>
+    <div class="card-body"><div class="chart-box"><canvas id="cat"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по подразделениям</div>
+    <div class="card-body"><div class="chart-box"><canvas id="dept"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Динамика накопленного объёма</div>
+    <div class="card-body"><div class="chart-box"><canvas id="growth"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Частные показатели токсичности и динамика индекса</div>
+    <div class="card-body"><div class="row"><div class="col-6"><div class="chart-box"><canvas id="tox"></canvas></div></div>
+    <div class="col-6"><div class="chart-box"><canvas id="hist"></canvas></div></div></div></div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const GB = 1024 ** 3;
+const cat = {{ m.volume.by_category|tojson }};
+const dept = {{ m.volume.by_department|tojson }};
+new Chart(document.getElementById('cat'), {type: 'bar',
+  data: {labels: cat.map(r => r[0]), datasets: [{label: 'ГБ', data: cat.map(r => r[1] / GB), backgroundColor: PALETTE[0]}]},
+  options: {maintainAspectRatio: false, indexAxis: 'y', plugins: {legend: {display: false}}}});
+new Chart(document.getElementById('dept'), {type: 'doughnut',
+  data: {labels: dept.map(r => r[0]), datasets: [{data: dept.map(r => r[1] / GB), backgroundColor: PALETTE}]},
+  options: {maintainAspectRatio: false, plugins: {legend: {position: 'right'}}}});
+new Chart(document.getElementById('growth'), {type: 'line',
+  data: {labels: {{ m.volume.series_labels|tojson }}, datasets: [{label: 'Объём, ГБ',
+    data: {{ m.volume.series_values|tojson }}.map(v => v / GB), borderColor: PALETTE[0], fill: true, backgroundColor: 'rgba(31,95,99,.12)', pointRadius: 0}]},
+  options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+const tox = {{ m.toxicity|tojson }};
+new Chart(document.getElementById('tox'), {type: 'bar',
+  data: {labels: ['Избыт.', 'Актуальн.', 'Качество', 'Объём'], datasets: [{label: 'T',
+    data: [tox.redundancy, tox.actuality, tox.quality, tox.volume], backgroundColor: [PALETTE[4], PALETTE[1], PALETTE[3], PALETTE[2]]}]},
+  options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {min: 0, max: 1}}}});
+new Chart(document.getElementById('hist'), {type: 'line',
+  data: {labels: {{ history|map(attribute='ts')|map('dt', '%d.%m %H:%M')|list|tojson }},
+    datasets: [{label: 'Индекс', data: {{ history|map(attribute='index_value')|list|tojson }}, borderColor: PALETTE[2], tension: .2}]},
+  options: {maintainAspectRatio: false, scales: {y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}});
+</script>
+{% endblock %}

@@ -59,6 +59,15 @@ def file_digest(path: Path):
     return md5.hexdigest(), sha.hexdigest(), min(ratio, 1.0)
 
 
+def preserve_atime(path: Path, st):
+    """Чтение файла при хешировании обновляет atime; возвращаем исходное значение,
+    иначе инвентаризация «оживила» бы тёмные данные."""
+    try:
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    except OSError:
+        pass
+
+
 def check_source(location: str) -> Path:
     path = Path(location).expanduser()
     if not path.exists():
@@ -99,6 +108,7 @@ def scan_source(source: DataSource, user_id=None):
                 continue
             try:
                 md5, sha, ratio = file_digest(full)
+                preserve_atime(full, st)
             except OSError as exc:
                 errors.append(f"{rel}: {exc.strerror}")
                 continue

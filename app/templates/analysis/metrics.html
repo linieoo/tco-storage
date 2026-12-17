@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Метрики экологичности{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="mb-0">Метрики экологичности данных</h1>
+  {% if current_user.role in ('admin', 'steward') %}
+  <form method="post" action="{{ url_for('analysis.snapshot') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-accent btn-sm">Сохранить снимок метрик</button></form>{% endif %}
+</div>
+{% if not m.objects %}<div class="alert alert-info">Нет данных для расчёта: выполните инвентаризацию источника.</div>{% else %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-3"><div class="card kpi h-100"><div class="label">Интегральный индекс</div>
+    <div class="index-badge index-{{ cls }}">{{ m.index|num(1) }}</div><div class="sub">{{ cls_title }}</div>
+    <div class="sub mt-2">E = 100 · (1 − Σ wᵢ·Tᵢ)</div></div></div>
+  <div class="col-lg-9"><div class="card h-100"><div class="card-body p-0"><table class="table table-sm mb-0">
+    <thead><tr><th>Группа</th><th class="num">Частный показатель T</th><th class="num">Вес w (МАИ)</th><th class="num">Вклад w·T</th><th>Как считается T</th></tr></thead>
+    <tbody>
+    {% set how = {'redundancy': 'доля дубликатов + доля старых версий + ½ доли резервных копий в рабочем хранилище (по объёму)',
+                  'actuality': 'доля объёма тёмных данных и данных с истёкшим сроком хранения',
+                  'quality': 'доля записей, не прошедших хотя бы одну проверку',
+                  'volume': 'годовой прирост объёма / критический прирост (не более 1)'} %}
+    {% for c in criteria %}<tr><td>{{ titles[c] }}</td><td class="num">{{ m.toxicity[c]|num(3) }}</td>
+      <td class="num">{{ m.weights[c]|num(3) }}</td><td class="num">{{ (m.weights[c] * m.toxicity[c])|num(3) }}</td><td class="small">{{ how[c] }}</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-3"><div class="card h-100"><div class="card-header">Объёмные</div><div class="card-body p-0"><table class="table table-sm mb-0">
+    <tr><td>Всего объектов</td><td class="num">{{ m.objects }}</td></tr>
+    <tr><td>Общий объём</td><td class="num">{{ m.total_bytes|bytes }}</td></tr>
+    <tr><td>Прирост за 12 мес.</td><td class="num">{{ m.volume.new_bytes_year|bytes }}</td></tr>
+    <tr><td>Годовой темп прироста</td><td class="num">{{ m.volume.growth_rate|pct }}</td></tr>
+    {% for c in m.volume.by_category[:5] %}<tr><td class="small">{{ c[0] }}</td><td class="num small">{{ c[1]|bytes }}</td></tr>{% endfor %}
+  </table></div></div></div>
+  <div class="col-lg-3"><div class="card h-100"><div class="card-header">Избыточность</div><div class="card-body p-0"><table class="table table-sm mb-0">
+    <tr><td>Доля дубликатов</td><td class="num">{{ m.redundancy.duplicate_share|pct }}</td></tr>
+    <tr><td>Групп / лишних копий</td><td class="num">{{ m.redundancy.duplicate_groups }} / {{ m.redundancy.duplicate_files }}</td></tr>
+    <tr><td>Доля старых версий</td><td class="num">{{ m.redundancy.version_share|pct }}</td></tr>
+    <tr><td>Доля резервных и производных копий</td><td class="num">{{ m.redundancy.backup_share|pct }}</td></tr>
+    <tr><td>Коэффициент сжимаемости</td><td class="num">{{ m.redundancy.compress_k|num(3) }}</td></tr>
+    <tr><td>Потенциал сжатия</td><td class="num">{{ m.redundancy.compress_saving|pct }}</td></tr>
+  </table></div></div></div>
+  <div class="col-lg-3"><div class="card h-100"><div class="card-header">Актуальность</div><div class="card-body p-0"><table class="table table-sm mb-0">
+    <tr><td>Доля тёмных данных</td><td class="num">{{ m.actuality.dark_share|pct }}</td></tr>
+    <tr><td>Доля с истёкшим сроком</td><td class="num">{{ m.actuality.expired_share|pct }}</td></tr>
+    <tr><td>Неактуально всего</td><td class="num">{{ m.actuality.stale_share|pct }}</td></tr>
+    <tr><td>Средний возраст, дней</td><td class="num">{{ m.actuality.avg_age_days|num(0) }}</td></tr>
+    <tr><td>Максимальный возраст, дней</td><td class="num">{{ m.actuality.max_age_days }}</td></tr>
+    <tr><td>Горячие / тёплые данные</td><td class="num">{{ m.actuality.hot_share|pct }} / {{ m.actuality.cool_share|pct }}</td></tr>
+  </table></div></div></div>
+  <div class="col-lg-3"><div class="card h-100"><div class="card-header">Качество</div><div class="card-body p-0"><table class="table table-sm mb-0">
+    <tr><td>Записи с проблемами</td><td class="num">{{ m.quality.bad_records }} ({{ m.quality.bad_share|pct }})</td></tr>
+    <tr><td>Не заполнены обязательные поля</td><td class="num">{{ m.quality.missing_share|pct }}</td></tr>
+    <tr><td>Не прошли верификацию</td><td class="num">{{ m.quality.invalid_share|pct }}</td></tr>
+    <tr><td>Противоречивые и аномальные</td><td class="num">{{ m.quality.conflict_share|pct }}</td></tr>
+  </table></div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header">Рекомендации и прогноз эффекта
+  {% if units %}<span class="small-muted fw-normal">(пересчёт на {{ units.volume_tb|num(1) }} ТБ по сценарию «{{ scenario.name }}», коэффициент {{ scale|num(0) }})</span>{% endif %}</div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+  <thead><tr><th>Мера</th><th class="num">Объектов</th><th class="num">Объём выборки</th><th class="num">Доля</th><th class="num">ТБ организации</th>
+    <th class="num">Экономия лок., ₽/год</th><th class="num">Экономия облако, ₽/год</th><th class="num">кВт·ч/год</th><th class="num">Индекс после</th></tr></thead>
+  <tbody>{% for r in recs %}<tr><td><b>{{ r.title }}</b><div class="small-muted">{{ r.how }}</div></td>
+    <td class="num">{{ r.objects }}</td><td class="num">{{ r.freed_bytes|bytes }}</td><td class="num">{{ r.freed_share|pct }}</td>
+    <td class="num">{{ r.freed_tb_org|num(2) }}</td>
+    <td class="num">{{ r.effect.onprem_rub_year|money if r.effect else '—' }}</td><td class="num">{{ r.effect.cloud_rub_year|money if r.effect else '—' }}</td>
+    <td class="num">{{ r.effect.kwh_year|num(0) if r.effect else '—' }}</td><td class="num">{{ r.index_after|num(1) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-footer small-muted">Меры применяются последовательно; «Индекс после» — накопленный результат. Архивируемые данные переносятся в ледяной класс, поэтому экономия считается за вычетом его стоимости.</div>
+</div>
+
+<div class="card"><div class="card-header">Обоснование весов: матрица парных сравнений (метод анализа иерархий)</div>
+  <div class="card-body"><table class="table table-sm w-auto">
+    <thead><tr><th></th>{% for c in criteria %}<th class="num">{{ titles[c] }}</th>{% endfor %}<th class="num">Вес</th></tr></thead>
+    <tbody>{% for i in range(criteria|length) %}<tr><th>{{ titles[criteria[i]] }}</th>
+      {% for v in matrix[i] %}<td class="num">{{ v|num(2) }}</td>{% endfor %}<td class="num"><b>{{ ahp.weights[criteria[i]]|num(3) }}</b></td></tr>{% endfor %}</tbody></table>
+    <p class="small mb-0">λ<sub>max</sub> = {{ ahp.lambda_max|num(3) }}; ИС = {{ ahp.ci|num(4) }}; ОС = {{ ahp.cr|num(4) }} (&lt; 0,1 — суждения согласованы).</p>
+  </div></div>
+{% endif %}
+{% endblock %}

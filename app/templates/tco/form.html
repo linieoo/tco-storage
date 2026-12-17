@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Сценарий TCO{% endblock %}
+{% block content %}
+<h1>{{ 'Сценарий «' ~ sc.name ~ '»' if sc.id else 'Новый сценарий' }}</h1>
+<form method="post" class="card card-body" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3 mb-2">
+    <div class="col-md-4"><label class="form-label">Название</label><input name="name" class="form-control" maxlength="128" value="{{ values.get('name', '') }}"></div>
+    <div class="col-md-5"><label class="form-label">Описание</label><input name="description" class="form-control" maxlength="512" value="{{ values.get('description', '') }}"></div>
+    <div class="col-md-3"><label class="form-label">Тариф облака</label><select name="tariff_id" class="form-select">
+      {% for t in tariffs %}<option value="{{ t.id }}" {% if values.get('tariff_id')|string == t.id|string %}selected{% endif %}>{{ t.provider }}</option>{% endfor %}</select></div>
+  </div>
+  {% set group_titles = {'general': 'Общие параметры', 'onprem': 'Локальное хранилище', 'cloud': 'Облачное хранилище'} %}
+  <div class="row g-4">
+  {% for g, items in groups.items() %}
+    <fieldset class="col-lg-4 param-group"><legend>{{ group_titles[g] }}</legend>
+    {% for key, meta in items %}
+      <div class="mb-2"><label class="form-label small mb-0">{{ meta[0] }}, {{ meta[1] }}</label>
+        <input name="{{ key }}" class="form-control form-control-sm" value="{{ values.get(key, '') }}"></div>
+    {% endfor %}</fieldset>
+  {% endfor %}
+  </div>
+  <div class="mt-3"><button class="btn btn-accent">Сохранить и рассчитать</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('tco.index') }}">Отмена</a></div>
+</form>
+{% endblock %}

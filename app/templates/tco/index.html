@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Сценарии TCO{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="mb-0">Сценарии расчёта совокупной стоимости владения</h1>
+  {% if current_user.role in ('admin', 'steward') %}<a class="btn btn-accent btn-sm" href="{{ url_for('tco.edit') }}">+ Новый сценарий</a>{% endif %}
+</div>
+<div class="card"><table class="table table-sm mb-0 align-middle">
+<thead><tr><th>#</th><th>Сценарий</th><th>Тариф облака</th><th class="num">Объём, ТБ</th><th class="num">Прирост</th><th class="num">Горизонт</th><th>Изменён</th><th></th></tr></thead>
+<tbody>{% for s in scenarios %}{% set p = s.params %}
+<tr><td>{{ s.id }}</td><td><a href="{{ url_for('tco.view', sid=s.id) }}">{{ s.name }}</a>{% if s.is_base %} <span class="badge text-bg-success">базовый</span>{% endif %}
+  <div class="small-muted">{{ s.description }}</div></td>
+  <td>{{ s.tariff.provider if s.tariff else '—' }}</td><td class="num">{{ p.volume_tb|num(1) }}</td><td class="num">{{ p.growth_rate|pct }}</td>
+  <td class="num">{{ p.horizon_years }} лет</td><td>{{ s.updated_at|dt }}</td>
+  <td class="text-end">{% if current_user.role in ('admin', 'steward') %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('tco.edit', sid=s.id) }}">Изменить</a>
+    <form class="d-inline" method="post" action="{{ url_for('tco.copy', sid=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Копия</button></form>
+    {% if not s.is_base %}<form class="d-inline" method="post" action="{{ url_for('tco.make_base', sid=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-success">Сделать базовым</button></form>{% endif %}
+    <form class="d-inline" method="post" action="{{ url_for('tco.delete', sid=s.id) }}" data-confirm="Удалить сценарий «{{ s.name }}»?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Удалить</button></form>
+  {% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="small-muted">Сценариев пока нет.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

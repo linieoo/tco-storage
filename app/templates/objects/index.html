@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Объекты данных{% endblock %}
+{% macro sort_th(field, title, cls='') -%}
+  {% set nd = 'asc' if (sort == field and direction == 'desc') else 'desc' %}
+  {% set a = args.to_dict() %}{% set _ = a.update({'sort': field, 'dir': nd, 'page': 1}) %}
+  <th class="{{ cls }}"><a class="sort-link" href="{{ url_for('objects.index', **a) }}">{{ title }}{% if sort == field %} {{ '▼' if direction == 'desc' else '▲' }}{% endif %}</a></th>
+{%- endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="mb-0">Объекты данных</h1>
+  <div>
+    {% if current_user.role != 'auditor' %}<a class="btn btn-accent btn-sm" href="{{ url_for('objects.create') }}">+ Добавить объект</a>{% endif %}
+    {% if current_user.role in ('admin', 'auditor', 'steward') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('audit.export_objects', **args.to_dict()) }}">Выгрузить CSV</a>{% endif %}
+  </div>
+</div>
+<form class="card card-body mb-3 py-2" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small mb-0">Поиск (имя, путь, владелец, SHA-256)</label>
+      <input name="q" class="form-control form-control-sm" value="{{ args.get('q', '') }}"></div>
+    <div class="col-md-2"><label class="form-label small mb-0">Категория</label>
+      <select name="category" class="form-select form-select-sm"><option value="">все</option>
+      {% for c in categories %}<option {% if args.get('category') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small mb-0">Подразделение</label>
+      <select name="department" class="form-select form-select-sm"><option value="">все</option>
+      {% for d in departments %}<option {% if args.get('department') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><label class="form-label small mb-0">Статус</label>
+      <select name="status" class="form-select form-select-sm"><option value="">все</option>
+      {% for k, v in statuses.items() %}<option value="{{ k }}" {% if args.get('status') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><label class="form-label small mb-0">Тип (.ext)</label>
+      <input name="ext" class="form-control form-control-sm" placeholder=".pdf" value="{{ args.get('ext', '') }}"></div>
+    <div class="col-md-1"><label class="form-label small mb-0">От, МБ</label>
+      <input name="min_mb" class="form-control form-control-sm" value="{{ args.get('min_mb', '') }}"></div>
+    <div class="col-md-1"><label class="form-label small mb-0">До, МБ</label>
+      <input name="max_mb" class="form-control form-control-sm" value="{{ args.get('max_mb', '') }}"></div>
+    <div class="col-md-1"><label class="form-label small mb-0">Обращение до</label>
+      <input name="accessed_before" type="date" class="form-control form-control-sm" value="{{ args.get('accessed_before', '') }}"></div>
+  </div>
+  <div class="mt-2"><button class="btn btn-sm btn-accent">Найти</button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('objects.index') }}">Сбросить</a>
+    <span class="small-muted ms-3">Найдено: {{ pagination.total }} · {{ total_bytes|bytes }}</span></div>
+</form>
+{% if pagination.total == 0 %}
+<div class="alert alert-secondary">По заданным условиям ничего не найдено. Измените условия поиска или сбросьте фильтры.</div>
+{% else %}
+<div class="card"><div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle">
+<thead><tr>{{ sort_th('name', 'Наименование') }}<th>Тип</th>{{ sort_th('category', 'Категория') }}
+  {{ sort_th('department', 'Подразделение') }}{{ sort_th('size', 'Объём', 'num') }}{{ sort_th('created', 'Создан') }}
+  {{ sort_th('modified', 'Изменён') }}{{ sort_th('accessed', 'Обращение') }}{{ sort_th('status', 'Статус') }}<th>SHA-256</th></tr></thead>
+<tbody>
+{% for o in pagination.items %}
+<tr><td><a href="{{ url_for('objects.detail', obj_id=o.id) }}">{{ o.name }}</a><div class="small-muted">{{ o.rel_path[:70] }}</div></td>
+  <td>{{ o.obj_type }}</td><td>{{ o.category }}</td><td>{{ o.department or '—' }}</td>
+  <td class="num">{{ o.size_bytes|bytes }}</td><td>{{ o.created_at|dt('%d.%m.%Y') }}</td>
+  <td>{{ o.modified_at|dt('%d.%m.%Y') }}</td><td>{{ o.accessed_at|dt('%d.%m.%Y') }}</td>
+  <td>{{ o.status_title }}</td><td><code class="hash">{{ o.sha256[:12] }}</code></td></tr>
+{% endfor %}
+</tbody></table></div></div>
+<nav class="mt-2"><ul class="pagination pagination-sm">
+{% set a = args.to_dict() %}
+{% if pagination.has_prev %}{% set _ = a.update({'page': pagination.prev_num}) %}<li class="page-item"><a class="page-link" href="{{ url_for('objects.index', **a) }}">‹</a></li>{% endif %}
+<li class="page-item disabled"><span class="page-link">стр. {{ pagination.page }} из {{ pagination.pages }}</span></li>
+{% if pagination.has_next %}{% set _ = a.update({'page': pagination.next_num}) %}<li class="page-item"><a class="page-link" href="{{ url_for('objects.index', **a) }}">›</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

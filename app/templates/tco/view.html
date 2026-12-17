@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ sc.name }}{% endblock %}
+{% set v = res.variants %}{% set p = res.params %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div><h1 class="mb-0">{{ sc.name }}</h1><div class="small-muted">{{ sc.description }} · тариф: {{ sc.tariff.provider }} · расчёт {{ 'из кэша Redis' if res._cached else 'выполнен заново' }}</div></div>
+  {% if current_user.role in ('admin', 'steward') %}<div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('tco.from_inventory', sid=sc.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-secondary">Параметры из инвентаризации</button></form>
+    <form method="post" action="{{ url_for('tco.from_inventory', sid=sc.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="with_cleanup" value="1">
+      <button class="btn btn-sm btn-outline-secondary">… и с учётом очистки</button></form>
+    <a class="btn btn-sm btn-accent" href="{{ url_for('tco.edit', sid=sc.id) }}">Изменить параметры</a></div>{% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Наименьшая TCO</div><div class="value" style="font-size:1.1rem">{{ variants[res.best] }}</div>
+    <div class="sub">NPV {{ v[res.best].npv|money }}</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Объём: старт → конец горизонта</div>
+    <div class="value">{{ res.volumes[0].start|num(1) }} → {{ res.volumes[-1].end|num(1) }} ТБ</div>
+    <div class="sub">прирост {{ p.growth_rate|pct }} в год, очистка {{ p.cleanup_share|pct }}</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Окупаемость локального vs облако (классы)</div>
+    <div class="value">{{ (res.break_even ~ '-й год') if res.break_even else 'не наступает' }}</div>
+    <div class="sub">год, с которого накопленные затраты локального варианта не выше облачного</div></div></div>
+  <div class="col-md-3"><div class="card kpi h-100"><div class="label">Пороговый объём</div>
+    <div class="value">{{ (vbe|num(1) ~ ' ТБ') if vbe else 'нет' }}</div>
+    <div class="sub">при большем начальном объёме дешевле локальное хранилище (по NPV)</div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header">Сравнение вариантов за {{ p.horizon_years }} лет</div>
+<div class="table-responsive"><table class="table table-sm mb-0">
+  <thead><tr><th>Вариант</th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">TCO (номинал)</th><th class="num">TCO (NPV, r={{ p.discount_rate|pct }})</th>
+    <th class="num">₽ на ТБ·год</th><th class="num">Энергия, кВт·ч</th><th class="num">кВт·ч на ТБ·год</th></tr></thead>
+  <tbody>{% for k, title in variants.items() %}<tr {% if k == res.best %}class="table-success"{% endif %}><td>{{ title }}</td>
+    <td class="num">{{ v[k].capex|money }}</td><td class="num">{{ v[k].opex|money }}</td><td class="num">{{ v[k].total|money }}</td>
+    <td class="num"><b>{{ v[k].npv|money }}</b></td><td class="num">{{ v[k].unit_cost_tb_year|money }}</td>
+    <td class="num">{{ v[k].kwh|num(0) }}</td><td class="num">{{ v[k].unit_kwh_tb_year|num(1) }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Накопленные затраты по годам</div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="cum"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Структура затрат за горизонт</div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="struct"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Чувствительность разницы NPV (локальное − облако по классам), ±{{ (sens.delta * 100)|int }} %</div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="tornado"></canvas></div>
+    <p class="small-muted mb-0">Базовая разница: {{ sens.base_diff|money }}. Отрицательные значения — локальное хранилище дешевле.</p></div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Энергопотребление по годам, кВт·ч</div>
+    <div class="card-body"><div class="chart-box tall"><canvas id="energy"></canvas></div>
+    <p class="small-muted mb-0">Для облака — оценка по удельному показателю {{ p.cloud_kwh_tb_year|num(0) }} кВт·ч/ТБ·год (в стоимости учтено тарифом).</p></div></div></div>
+</div>
+
+{% for k in ('onprem', 'cloud_tiered') %}
+<div class="card mb-3"><div class="card-header">{{ variants[k] }}: расчёт по годам</div>
+<div class="table-responsive"><table class="table table-sm mb-0">
+  {% set first = v[k].years[0] %}
+  <thead><tr><th>Год</th>{% for c in first.capex %}<th class="num">CAPEX: {{ c }}</th>{% endfor %}{% for c in first.opex %}<th class="num">{{ c }}</th>{% endfor %}
+    <th class="num">Итого</th><th class="num">Дисконт.</th><th class="num">кВт·ч</th>{% if k == 'onprem' %}<th class="num">Дисков / серверов</th>{% endif %}</tr></thead>
+  <tbody>{% for y in v[k].years %}<tr><td>{{ y.year }}</td>{% for c, val in y.capex.items() %}<td class="num">{{ val|money }}</td>{% endfor %}
+    {% for c, val in y.opex.items() %}<td class="num">{{ val|money }}</td>{% endfor %}
+    <td class="num"><b>{{ y.total|money }}</b></td><td class="num">{{ y.discounted|money }}</td><td class="num">{{ y.kwh|num(0) }}</td>
+    {% if k == 'onprem' %}<td class="num">{{ y.disks }} / {{ y.servers }}</td>{% endif %}</tr>{% endfor %}</tbody>
+</table></div></div>
+{% endfor %}
+
+<div class="card"><div class="card-header">Параметры сценария</div><div class="card-body">
+  <div class="row small">{% for key, m in meta.items() %}<div class="col-md-4">{{ m[0] }}: <b>{{ p[key] }}</b> {{ m[1] }}</div>{% endfor %}</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const V = {{ v|tojson }};
+const names = {{ variants|tojson }};
+const keys = Object.keys(names);
+const years = V.onprem.years.map(y => 'Год ' + y.year);
+new Chart(document.getElementById('cum'), {type: 'line',
+  data: {labels: years, datasets: keys.map((k, i) => ({label: names[k], data: V[k].cumulative, borderColor: PALETTE[i], backgroundColor: PALETTE[i], tension: .15}))},
+  options: {maintainAspectRatio: false, scales: {y: {ticks: {callback: v => (v / 1e6).toFixed(1) + ' млн'}}},
+    plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + rub(c.parsed.y)}}}}});
+// структура: суммы компонентов по каждому варианту
+const comp = {};
+keys.forEach(k => V[k].years.forEach(y => {
+  Object.entries(Object.assign({}, y.capex, y.opex)).forEach(([c, val]) => {
+    const name = c.replace(/^лок_|^обл_/, '');
+    comp[name] = comp[name] || {}; comp[name][k] = (comp[name][k] || 0) + val; });
+}));
+const tr = {disks: 'диски', servers: 'серверы', infra: 'инфраструктура', migration: 'миграция', energy: 'электроэнергия', space: 'размещение',
+  labor: 'персонал', support: 'поддержка', software: 'ПО', storage: 'хранение', backup: 'копия (ice)', operations: 'операции', egress: 'трафик', channel: 'канал'};
+new Chart(document.getElementById('struct'), {type: 'bar',
+  data: {labels: keys.map(k => names[k]), datasets: Object.keys(comp).map((c, i) => ({label: tr[c] || c, data: keys.map(k => comp[c][k] || 0), backgroundColor: PALETTE.concat(PALETTE)[i]}))},
+  options: {maintainAspectRatio: false, scales: {x: {stacked: true, ticks: {callback: function(v) { return this.getLabelForValue(v).split(' ')[0]; }}}, y: {stacked: true, ticks: {callback: v => (v / 1e6).toFixed(0) + ' млн'}}},
+    plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + rub(c.parsed.y)}}}}});
+const S = {{ sens.rows|tojson }};
+const base = {{ sens.base_diff|tojson }};
+new Chart(document.getElementById('tornado'), {type: 'bar',
+  data: {labels: S.map(r => r.title), datasets: [
+    {label: '−{{ (sens.delta * 100)|int }} %', data: S.map(r => [base, r.low]), backgroundColor: PALETTE[0]},
+    {label: '+{{ (sens.delta * 100)|int }} %', data: S.map(r => [base, r.high]), backgroundColor: PALETTE[1]}]},
+  options: {indexAxis: 'y', maintainAspectRatio: false, scales: {y: {stacked: true}, x: {ticks: {callback: v => (v / 1e6).toFixed(1) + ' млн'}}},
+    plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + rub(c.raw[1])}}}}});
+new Chart(document.getElementById('energy'), {type: 'bar',
+  data: {labels: years, datasets: keys.map((k, i) => ({label: names[k], data: V[k].years.map(y => y.kwh), backgroundColor: PALETTE[i]}))},
+  options: {maintainAspectRatio: false}});
+</script>
+{% endblock %}

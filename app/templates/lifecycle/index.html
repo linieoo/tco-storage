@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Жизненный цикл{% endblock %}
+{% set mgr = current_user.role in ('admin', 'steward') %}
+{% block content %}
+<h1>Управление жизненным циклом данных</h1>
+<div class="row g-3 mb-3">
+<div class="col-lg-7"><div class="card h-100"><div class="card-header d-flex justify-content-between">Правила хранения
+  {% if mgr %}<span><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('lifecycle.index', plan=1) }}">Пробный прогон</a>
+  <form class="d-inline" method="post" action="{{ url_for('lifecycle.apply_rules') }}" data-confirm="Сформировать заявки по правилам хранения?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-accent">Применить правила</button></form></span>{% endif %}</div>
+  <table class="table table-sm mb-0"><thead><tr><th>Категория</th><th class="num">Архив после (без обращений), дн.</th><th class="num">Срок хранения, дн.</th><th>Основание</th><th></th></tr></thead>
+  <tbody>{% for r in rules %}<tr><td>{{ r.category }}</td><td class="num">{{ r.archive_after_days }}</td><td class="num">{{ r.retention_days }}</td><td class="small">{{ r.description }}</td>
+    <td>{% if mgr %}<form method="post" action="{{ url_for('lifecycle.delete_rule', rid=r.id) }}" data-confirm="Удалить правило?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm p-0 text-danger">удалить</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="small-muted">Правила не заданы.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if mgr %}
+<div class="col-lg-5"><form class="card card-body h-100" method="post" action="{{ url_for('lifecycle.save_rule') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2>Добавить или изменить правило</h2>
+  <div class="row g-2"><div class="col-6"><label class="form-label small mb-0">Категория</label><select name="category" class="form-select form-select-sm">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></div>
+  <div class="col-3"><label class="form-label small mb-0">Архив, дн.</label><input name="archive_after_days" class="form-control form-control-sm" value="365"></div>
+  <div class="col-3"><label class="form-label small mb-0">Хранить, дн.</label><input name="retention_days" class="form-control form-control-sm" value="1825"></div>
+  <div class="col-12"><label class="form-label small mb-0">Основание</label><input name="description" class="form-control form-control-sm" maxlength="256"></div></div>
+  <div class="mt-2"><button class="btn btn-sm btn-accent">Сохранить правило</button></div></form></div>
+{% endif %}
+</div>
+
+{% if plan %}
+<div class="card mb-3"><div class="card-header">Пробный прогон: в архив — {{ plan[0]|length }} объектов ({{ plan[0]|sum(attribute='0.size_bytes')|bytes }}), на удаление — {{ plan[1]|length }} ({{ plan[1]|sum(attribute='0.size_bytes')|bytes }})</div>
+  <div class="table-responsive" style="max-height:300px"><table class="table table-sm mb-0"><tbody>
+  {% for o, r in plan[1][:100] %}<tr><td>удалить</td><td>{{ o.rel_path }}</td><td>{{ o.modified_at|dt('%d.%m.%Y') }}</td><td>{{ r.category }}: {{ r.retention_days }} дн.</td></tr>{% endfor %}
+  {% for o, r in plan[0][:100] %}<tr><td>в архив</td><td>{{ o.rel_path }}</td><td>{{ o.accessed_at|dt('%d.%m.%Y') }}</td><td>{{ r.category }}: {{ r.archive_after_days }} дн.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endif %}
+
+<div class="card mb-3"><div class="card-header d-flex justify-content-between">Заявки, ожидающие подтверждения ({{ pending|length }})
+  {% if current_user.role == 'admin' and pending %}<span>
+  <form class="d-inline" method="post" action="{{ url_for('lifecycle.approve_all') }}" data-confirm="Исполнить все заявки на архивирование?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="archive"><button class="btn btn-sm btn-outline-secondary">Исполнить все архивирования</button></form>
+  <form class="d-inline" method="post" action="{{ url_for('lifecycle.approve_all') }}" data-confirm="Безопасно удалить файлы по ВСЕМ заявкам на удаление? Действие необратимо."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="delete"><button class="btn btn-sm btn-outline-danger">Исполнить все удаления</button></form></span>{% endif %}</div>
+  <div class="table-responsive" style="max-height:420px"><table class="table table-sm mb-0">
+  <thead><tr><th>#</th><th>Действие</th><th>Объект</th><th class="num">Объём</th><th>Основание</th><th>Создана</th><th></th></tr></thead>
+  <tbody>{% for r in pending %}<tr><td>{{ r.id }}</td><td>{{ 'удаление' if r.kind == 'delete' else 'архивирование' }}</td>
+    <td><a href="{{ url_for('objects.detail', obj_id=r.object_id) }}">{{ r.obj.rel_path }}</a></td><td class="num">{{ r.obj.size_bytes|bytes }}</td>
+    <td class="small">{{ r.reason }}</td><td>{{ r.created_at|dt }}</td>
+    <td class="text-nowrap">{% if current_user.role == 'admin' %}
+      <form class="d-inline" method="post" action="{{ url_for('lifecycle.decide', rid=r.id, decision='approve') }}" {% if r.kind == 'delete' %}data-confirm="Безопасно удалить файл «{{ r.obj.name }}»? Действие необратимо."{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-success">Подтвердить</button></form>
+      <form class="d-inline" method="post" action="{{ url_for('lifecycle.decide', rid=r.id, decision='reject') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Отклонить</button></form>
+    {% else %}<span class="small-muted">ожидает администратора</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="small-muted">Нет заявок.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="card"><div class="card-header">Обработанные заявки (последние 50)</div>
+  <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>#</th><th>Действие</th><th>Объект</th><th>Статус</th><th>Результат</th><th>Решение</th></tr></thead>
+  <tbody>{% for r in done %}<tr><td>{{ r.id }}</td><td>{{ 'удаление' if r.kind == 'delete' else 'архивирование' }}</td><td>{{ r.obj.rel_path }}</td>
+    <td>{{ r.status }}</td><td class="small">{{ r.result }}</td><td>{{ r.decided_at|dt }}</td></tr>
+  {% else %}<tr><td colspan="6" class="small-muted">Пока пусто.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

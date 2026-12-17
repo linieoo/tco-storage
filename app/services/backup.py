@@ -20,7 +20,7 @@ from flask import current_app
 
 from ..extensions import db
 from ..models import Backup, DataSource, now
-from .inventory import check_source
+from .inventory import check_source, preserve_atime
 
 MANIFEST = "manifest.json"
 
@@ -95,12 +95,14 @@ def run_backup(source: DataSource, kind: str, user_id=None):
                     files[rel] = dict(old)  # не изменился: тело в предыдущей копии
                     continue
                 digest = sha256_file(full)
+                preserve_atime(full, st)
                 if old and old["sha256"] == digest:
                     files[rel] = dict(old, mtime=int(st.st_mtime))
                     continue
                 dest = data_dir / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(full, dest)
+                preserve_atime(full, st)
                 files[rel] = {"sha256": digest, "size": st.st_size, "mtime": int(st.st_mtime),
                               "stored_in": backup.id}
                 stored += 1

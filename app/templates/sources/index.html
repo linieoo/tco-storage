@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Источники данных{% endblock %}
+{% block content %}
+<h1>Источники данных</h1>
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+  <thead><tr><th>#</th><th>Наименование</th><th>Тип</th><th>Путь</th><th>Последняя инвентаризация</th>
+    <th class="num">Файлов</th><th class="num">Объём</th><th class="num">Время, с</th><th>Состояние</th><th></th></tr></thead>
+  <tbody>{% for s in sources %}
+  <tr><td>{{ s.id }}</td><td>{{ s.name }}</td><td>каталог ФС</td><td><code>{{ s.location }}</code></td>
+    <td>{{ s.last_scan_at|dt }}</td><td class="num">{{ s.last_scan_files }}</td><td class="num">{{ s.last_scan_bytes|bytes }}</td>
+    <td class="num">{{ s.last_scan_seconds|num(1) }}</td><td>{{ s.status }}</td>
+    <td><form method="post" action="{{ url_for('sources.scan', source_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-accent">Инвентаризация</button></form></td></tr>
+  {% else %}<tr><td colspan="10" class="small-muted">Источники не подключены.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="row g-3">
+<div class="col-lg-6"><form class="card card-body" method="post" action="{{ url_for('sources.add') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Подключить каталог</h2>
+  <div class="mb-2"><label class="form-label">Наименование</label><input name="name" class="form-control" maxlength="128"></div>
+  <div class="mb-2"><label class="form-label">Путь к каталогу на сервере</label><input name="location" class="form-control" placeholder="/srv/fileshare"></div>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="dept_from_path" id="dfp" checked>
+    <label class="form-check-label" for="dfp">Подразделение = каталог первого уровня</label></div>
+  <button class="btn btn-accent">Подключить</button>
+</form></div>
+<div class="col-lg-6"><form class="card card-body" method="post" action="{{ url_for('sources.settings') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Пороговые значения анализа</h2>
+  {% for k, (v, title) in settings.items() %}
+  <div class="mb-2"><label class="form-label">{{ title }}</label><input name="{{ k }}" class="form-control" value="{{ v }}"></div>
+  {% endfor %}
+  <button class="btn btn-accent">Сохранить</button>
+</form></div>
+</div>
+{% endblock %}

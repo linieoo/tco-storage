@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Отчёт об экологичности данных</title>
+<style>
+ body { font-family: "Times New Roman", serif; font-size: 13pt; margin: 2cm 1.5cm 2cm 3cm; color: #000; }
+ h1 { font-size: 16pt; text-align: center; } h2 { font-size: 14pt; margin-top: 18pt; }
+ table { border-collapse: collapse; width: 100%; font-size: 11pt; } td, th { border: 1px solid #555; padding: 3px 6px; }
+ td.n { text-align: right; white-space: nowrap; } .muted { color: #444; font-size: 11pt; }
+ @media print { .noprint { display: none; } }
+</style></head><body>
+<p class="noprint"><button onclick="window.print()">Печать / сохранить в PDF</button></p>
+<h1>Отчёт об экологичности данных</h1>
+<p class="muted">Сформирован {{ now.strftime('%d.%m.%Y %H:%M') }}. Объектов: {{ m.objects }}, объём {{ m.total_bytes|bytes }}.</p>
+<h2>1. Интегральный индекс экологичности: {{ m.index|num(1) }} из 100</h2>
+<table><tr><th>Группа</th><th>T</th><th>Вес</th><th>Вклад</th></tr>
+{% for c in criteria %}<tr><td>{{ titles[c] }}</td><td class="n">{{ m.toxicity[c]|num(3) }}</td><td class="n">{{ m.weights[c]|num(3) }}</td><td class="n">{{ (m.weights[c] * m.toxicity[c])|num(3) }}</td></tr>{% endfor %}</table>
+<h2>2. Основные метрики</h2>
+<table>
+<tr><td>Доля полных дубликатов</td><td class="n">{{ m.redundancy.duplicate_share|pct }}</td><td>Доля тёмных данных</td><td class="n">{{ m.actuality.dark_share|pct }}</td></tr>
+<tr><td>Доля устаревших версий</td><td class="n">{{ m.redundancy.version_share|pct }}</td><td>Доля с истёкшим сроком</td><td class="n">{{ m.actuality.expired_share|pct }}</td></tr>
+<tr><td>Доля резервных копий</td><td class="n">{{ m.redundancy.backup_share|pct }}</td><td>Средний возраст, дн.</td><td class="n">{{ m.actuality.avg_age_days|num(0) }}</td></tr>
+<tr><td>Коэффициент сжимаемости</td><td class="n">{{ m.redundancy.compress_k|num(3) }}</td><td>Записи с проблемами качества</td><td class="n">{{ m.quality.bad_share|pct }}</td></tr>
+<tr><td>Годовой прирост объёма</td><td class="n">{{ m.volume.growth_rate|pct }}</td><td>Не заполнены обязательные поля</td><td class="n">{{ m.quality.missing_share|pct }}</td></tr>
+</table>
+<h2>3. Рекомендации{% if units %} (пересчёт на {{ units.volume_tb|num(1) }} ТБ, сценарий «{{ scenario.name }}»){% endif %}</h2>
+<table><tr><th>Мера</th><th>Объектов</th><th>Доля объёма</th><th>ТБ</th><th>Экономия лок., ₽/год</th><th>Экономия облако, ₽/год</th><th>Индекс после</th></tr>
+{% for r in recs %}<tr><td>{{ r.title }}</td><td class="n">{{ r.objects }}</td><td class="n">{{ r.freed_share|pct }}</td><td class="n">{{ r.freed_tb_org|num(2) }}</td>
+<td class="n">{{ r.effect.onprem_rub_year|money if r.effect else '—' }}</td><td class="n">{{ r.effect.cloud_rub_year|money if r.effect else '—' }}</td><td class="n">{{ r.index_after|num(1) }}</td></tr>{% endfor %}</table>
+</body></html>
