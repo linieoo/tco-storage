@@ -46,11 +46,11 @@
 {% endif %}
 
 <div class="row g-3">
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по категориям</div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по категориям, МБ (выборка)</div>
     <div class="card-body"><div class="chart-box"><canvas id="cat"></canvas></div></div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по подразделениям</div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Объём по подразделениям, МБ</div>
     <div class="card-body"><div class="chart-box"><canvas id="dept"></canvas></div></div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Динамика накопленного объёма</div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Динамика накопленного объёма хранимых данных, МБ</div>
     <div class="card-body"><div class="chart-box"><canvas id="growth"></canvas></div></div></div></div>
   <div class="col-lg-6"><div class="card h-100"><div class="card-header">Частные показатели токсичности и динамика индекса</div>
     <div class="card-body"><div class="row"><div class="col-6"><div class="chart-box"><canvas id="tox"></canvas></div></div>
@@ -59,18 +59,18 @@
 {% endblock %}
 {% block scripts %}
 <script>
-const GB = 1024 ** 3;
+const MB = 1024 ** 2;
 const cat = {{ m.volume.by_category|tojson }};
 const dept = {{ m.volume.by_department|tojson }};
 new Chart(document.getElementById('cat'), {type: 'bar',
-  data: {labels: cat.map(r => r[0]), datasets: [{label: 'ГБ', data: cat.map(r => r[1] / GB), backgroundColor: PALETTE[0]}]},
+  data: {labels: cat.map(r => r[0]), datasets: [{label: 'МБ', data: cat.map(r => r[1] / MB), backgroundColor: PALETTE[0]}]},
   options: {maintainAspectRatio: false, indexAxis: 'y', plugins: {legend: {display: false}}}});
 new Chart(document.getElementById('dept'), {type: 'doughnut',
-  data: {labels: dept.map(r => r[0]), datasets: [{data: dept.map(r => r[1] / GB), backgroundColor: PALETTE}]},
+  data: {labels: dept.map(r => r[0]), datasets: [{data: dept.map(r => r[1] / MB), backgroundColor: PALETTE}]},
   options: {maintainAspectRatio: false, plugins: {legend: {position: 'right'}}}});
 new Chart(document.getElementById('growth'), {type: 'line',
-  data: {labels: {{ m.volume.series_labels|tojson }}, datasets: [{label: 'Объём, ГБ',
-    data: {{ m.volume.series_values|tojson }}.map(v => v / GB), borderColor: PALETTE[0], fill: true, backgroundColor: 'rgba(31,95,99,.12)', pointRadius: 0}]},
+  data: {labels: {{ m.volume.series_labels|tojson }}, datasets: [{label: 'Объём, МБ',
+    data: {{ m.volume.series_values|tojson }}.map(v => v / MB), borderColor: PALETTE[0], fill: true, backgroundColor: 'rgba(31,95,99,.12)', pointRadius: 0}]},
   options: {maintainAspectRatio: false, plugins: {legend: {display: false}}}});
 const tox = {{ m.toxicity|tojson }};
 new Chart(document.getElementById('tox'), {type: 'bar',

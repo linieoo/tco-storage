@@ -12,17 +12,23 @@ from ..services.audit import log_action
 from ..services.metrics import (AHP_MATRIX, CRITERIA, CRITERIA_TITLES, ahp_weights, compute_metrics,
                                 index_class, recommendations)
 from ..services.redundancy import redundancy_report
-from ..services.summary import objects_for_metrics, scale_factor, unit_costs
+from ..services.summary import history_objects, objects_for_metrics, scale_factor, unit_costs
 
 bp = Blueprint("analysis", __name__, url_prefix="/analysis")
 
 
+def owner_filter():
+    if current_user.role != ROLE_OWNER:
+        return None
+    return lambda o: (o.owner_user_id == current_user.id
+                      or bool(current_user.department and o.department == current_user.department))
+
+
 def scoped_objects():
+    """Владелец данных видит оценку только своих данных."""
+    f = owner_filter()
     objs = objects_for_metrics()
-    if current_user.role == ROLE_OWNER:  # владелец видит оценку только своих данных
-        objs = [o for o in objs if o.owner_user_id == current_user.id
-                or (current_user.department and o.department == current_user.department)]
-    return objs
+    return [o for o in objs if f(o)] if f else objs
 
 
 @bp.route("/redundancy")
@@ -36,10 +42,11 @@ def redundancy():
 @login_required
 def metrics():
     objs = scoped_objects()
-    m = compute_metrics(objs)
+    hist = history_objects(owner_filter())
+    m = compute_metrics(objs, history=hist)
     units, scenario = unit_costs()
     scale = scale_factor(m["total_bytes"], units)
-    recs = recommendations(objs, m, units, scale) if objs else []
+    recs = recommendations(objs, m, units, scale, history=hist) if objs else []
     ahp = ahp_weights()
     cls, cls_title = index_class(m["index"])
     return render_template("analysis/metrics.html", m=m, recs=recs, ahp=ahp, matrix=AHP_MATRIX,
@@ -50,7 +57,7 @@ def metrics():
 @bp.route("/snapshot", methods=["POST"])
 @roles_required(ROLE_ADMIN, ROLE_STEWARD)
 def snapshot():
-    m = compute_metrics(objects_for_metrics())
+    m = compute_metrics(objects_for_metrics(), history=history_objects())
     plain = {k: v for k, v in m.items() if not k.startswith("_")}
     snap = MetricSnapshot(index_value=round(m["index"], 2), total_bytes=m["total_bytes"],
                           objects=m["objects"], metrics_json=json.dumps(plain, ensure_ascii=False, default=str))

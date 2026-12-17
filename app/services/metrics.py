@@ -132,8 +132,12 @@ def growth_series(objects, months=36, today=None):
     return labels, values
 
 
-def compute_metrics(objects, today=None, dark_days=None):
+def compute_metrics(objects, today=None, dark_days=None, history=None):
+    """objects — объекты в активном хранении; history — все когда-либо
+    зарегистрированные объекты (включая архивированные и удалённые): по ним
+    считается темп прироста, чтобы очистка не искажала оценку притока данных."""
     today = today or datetime.now()
+    hist = history if history is not None else objects
     n = len(objects)
     total = sum(o.size_bytes for o in objects)
     red = redundancy_report(objects, dark_days)
@@ -146,8 +150,8 @@ def compute_metrics(objects, today=None, dark_days=None):
         by_dept[o.department or "не указано"][0] += o.size_bytes
         by_dept[o.department or "не указано"][1] += 1
     year_ago = today - timedelta(days=365)
-    new_bytes = sum(o.size_bytes for o in objects if o.created_at and o.created_at >= year_ago)
-    old_bytes = total - new_bytes
+    new_bytes = sum(o.size_bytes for o in hist if o.created_at and o.created_at >= year_ago)
+    old_bytes = sum(o.size_bytes for o in hist) - new_bytes
     growth = new_bytes / old_bytes if old_bytes else 0.0
     g_crit = get_setting("growth_critical")
     labels, series = growth_series(objects, today=today)
@@ -227,7 +231,7 @@ def index_class(index):
     return "bad", "высокая токсичность"
 
 
-def recommendations(objects, metrics, unit_costs=None, scale=1.0, today=None):
+def recommendations(objects, metrics, unit_costs=None, scale=1.0, today=None, history=None):
     """Практические рекомендации и прогноз эффекта.
 
     unit_costs — удельные показатели из базового сценария TCO:
@@ -260,10 +264,10 @@ def recommendations(objects, metrics, unit_costs=None, scale=1.0, today=None):
         remaining = [o for o in objects if o.id not in removed]
         if kind == "fix":
             # после исправления метаданных частный показатель качества обнуляется
-            tox = dict(compute_metrics(remaining, today=today)["toxicity"], quality=0.0)
+            tox = dict(compute_metrics(remaining, today=today, history=history)["toxicity"], quality=0.0)
             new_index = 100 * (1 - sum(WEIGHTS[k] * tox[k] for k in CRITERIA))
         else:
-            new_index = compute_metrics(remaining, today=today)["index"] if remaining else 100.0
+            new_index = compute_metrics(remaining, today=today, history=history)["index"] if remaining else 100.0
         tb = freed / 1024 ** 4 * scale
         effect = {}
         if unit_costs and kind != "fix":

@@ -10,7 +10,7 @@ from ..models import AuditLog
 from ..security import ROLE_ADMIN, ROLE_AUDITOR, ROLE_STEWARD, roles_required
 from ..services.audit import log_action
 from ..services.metrics import CRITERIA, CRITERIA_TITLES, compute_metrics, recommendations
-from ..services.summary import objects_for_metrics, scale_factor, unit_costs
+from ..services.summary import history_objects, objects_for_metrics, scale_factor, unit_costs
 from ..utils import FormError, parse_date
 from .objects import apply_filters, visible_query
 
@@ -84,9 +84,10 @@ def export_objects():
 def eco_report():
     """Печатная форма отчёта об экологичности данных."""
     objs = objects_for_metrics()
-    m = compute_metrics(objs)
+    hist = history_objects()
+    m = compute_metrics(objs, history=hist)
     units, scenario = unit_costs()
-    recs = recommendations(objs, m, units, scale_factor(m["total_bytes"], units)) if objs else []
+    recs = recommendations(objs, m, units, scale_factor(m["total_bytes"], units), history=hist) if objs else []
     log_action("report", "eco", None, f"сформирован отчёт, индекс {m['index']:.1f}")
     return render_template("audit/report.html", m=m, recs=recs, units=units, scenario=scenario,
                            criteria=CRITERIA, titles=CRITERIA_TITLES, now=datetime.now(),

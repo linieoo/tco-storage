@@ -78,3 +78,12 @@ def storage_cost_split(metrics, units):
 
 def objects_for_metrics():
     return active_objects(DataObject.query)
+
+
+def history_objects(owner_scope=None):
+    """Все записи (включая архивированные и удалённые) — для оценки темпа прироста."""
+    q = DataObject.query
+    objs = q.all()
+    if owner_scope:
+        objs = [o for o in objs if owner_scope(o)]
+    return objs

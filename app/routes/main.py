@@ -7,7 +7,7 @@ from ..extensions import db
 from ..models import AppSetting, DataObject, MetricSnapshot, RetentionRule, User
 from ..services.cache import cache
 from ..services.metrics import compute_metrics, index_class
-from ..services.summary import objects_for_metrics, storage_cost_split, unit_costs
+from ..services.summary import history_objects, objects_for_metrics, storage_cost_split, unit_costs
 
 bp = Blueprint("main", __name__)
 
@@ -25,7 +25,7 @@ def cached_metrics():
     key = data_state_key()
     m = cache.get_json(key)
     if m is None:
-        full = compute_metrics(objects_for_metrics())
+        full = compute_metrics(objects_for_metrics(), history=history_objects())
         m = {k: v for k, v in full.items() if not k.startswith("_")}
         cache.set_json(key, m, ttl=600)
     return m

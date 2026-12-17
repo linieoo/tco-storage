@@ -9,7 +9,7 @@ from ..services import tco
 from ..services.audit import log_action
 from ..services.cache import cache
 from ..services.metrics import compute_metrics
-from ..services.summary import objects_for_metrics, run_scenario, tariff_dict
+from ..services.summary import history_objects, objects_for_metrics, run_scenario, tariff_dict
 from ..utils import FormError, parse_float
 
 bp = Blueprint("tco", __name__, url_prefix="/tco")
@@ -113,7 +113,7 @@ def from_inventory(sid):
     if not objs:
         flash("Нет данных инвентаризации.", "warning")
         return redirect(url_for("tco.view", sid=sid))
-    m = compute_metrics(objs)
+    m = compute_metrics(objs, history=history_objects())
     p = tco.merge_params(sc.params)
     act, red = m["actuality"], m["redundancy"]
     p["hot_share"] = round(act["hot_share"], 3)
