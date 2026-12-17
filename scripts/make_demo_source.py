@@ -83,11 +83,11 @@ def stamp(path, today, rng, created_days, access_days):
 def age_days(rng):
     """Возраст файла: больше свежих файлов (рост объёма), хвост до 9 лет."""
     r = rng.random()
-    if r < 0.30:
+    if r < 0.21:
         return rng.randint(1, 365)
-    if r < 0.55:
+    if r < 0.43:
         return rng.randint(366, 730)
-    if r < 0.75:
+    if r < 0.70:
         return rng.randint(731, 1460)
     return rng.randint(1461, 3300)
 

@@ -105,7 +105,9 @@ def view(sid):
 @bp.route("/<int:sid>/from-inventory", methods=["POST"])
 @roles_required(ROLE_ADMIN, ROLE_STEWARD)
 def from_inventory(sid):
-    """Подставляет в сценарий параметры, измеренные на проинвентаризированных данных."""
+    """Подставляет в сценарий параметры, измеренные на проинвентаризированных данных:
+    доли горячих и тёплых данных, годовой прирост и (по запросу) долю очистки.
+    Средний размер объекта не переносится: в выборке он может быть искажён."""
     sc = db.get_or_404(TcoScenario, sid)
     objs = objects_for_metrics()
     if not objs:
@@ -117,7 +119,6 @@ def from_inventory(sid):
     p["hot_share"] = round(act["hot_share"], 3)
     p["cool_share"] = round(act["cool_share"], 3)
     p["growth_rate"] = round(min(max(m["volume"]["growth_rate"], 0.0), 3.0), 3)
-    p["avg_object_mb"] = round(max(m["total_bytes"] / m["objects"] / 1024 ** 2, 0.001), 3)
     if request.form.get("with_cleanup"):
         p["cleanup_share"] = round(min(red["duplicate_share"] + red["version_share"], 0.95), 3)
     sc.params = {k: v for k, v in p.items() if k in tco.DEFAULT_PARAMS}
