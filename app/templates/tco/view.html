@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ sc.name }}{% endblock %}
 {% set v = res.variants %}{% set p = res.params %}
+{% set CN = {'disks': 'диски', 'servers': 'серверы', 'infra': 'сеть, ИБП, стойка', 'migration': 'миграция', 'energy': 'электроэнергия',
+  'space': 'размещение', 'labor': 'персонал', 'support': 'поддержка', 'software': 'ПО', 'storage': 'хранение', 'backup': 'копия (ice)',
+  'operations': 'операции', 'egress': 'трафик', 'channel': 'канал'} %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-2">
   <div><h1 class="mb-0">{{ sc.name }}</h1><div class="small-muted">{{ sc.description }} · тариф: {{ sc.tariff.provider }} · расчёт {{ 'из кэша Redis' if res._cached else 'выполнен заново' }}</div></div>
@@ -53,7 +56,7 @@
 <div class="card mb-3"><div class="card-header">{{ variants[k] }}: расчёт по годам</div>
 <div class="table-responsive"><table class="table table-sm mb-0">
   {% set first = v[k].years[0] %}
-  <thead><tr><th>Год</th>{% for c in first.capex %}<th class="num">CAPEX: {{ c }}</th>{% endfor %}{% for c in first.opex %}<th class="num">{{ c }}</th>{% endfor %}
+  <thead><tr><th>Год</th>{% for c in first.capex %}<th class="num">CAPEX: {{ CN.get(c, c) }}</th>{% endfor %}{% for c in first.opex %}<th class="num">{{ CN.get(c, c) }}</th>{% endfor %}
     <th class="num">Итого</th><th class="num">Дисконт.</th><th class="num">кВт·ч</th>{% if k == 'onprem' %}<th class="num">Дисков / серверов</th>{% endif %}</tr></thead>
   <tbody>{% for y in v[k].years %}<tr><td>{{ y.year }}</td>{% for c, val in y.capex.items() %}<td class="num">{{ val|money }}</td>{% endfor %}
     {% for c, val in y.opex.items() %}<td class="num">{{ val|money }}</td>{% endfor %}
@@ -68,8 +71,10 @@
 {% block scripts %}
 <script>
 const V = {{ v|tojson }};
+const order = ['onprem', 'cloud_std', 'cloud_tiered', 'hybrid'];
 const names = {{ variants|tojson }};
-const keys = Object.keys(names);
+const short = {onprem: 'Локальное', cloud_std: 'Облако (std)', cloud_tiered: 'Облако (классы)', hybrid: 'Гибрид'};
+const keys = order;
 const years = V.onprem.years.map(y => 'Год ' + y.year);
 new Chart(document.getElementById('cum'), {type: 'line',
   data: {labels: years, datasets: keys.map((k, i) => ({label: names[k], data: V[k].cumulative, borderColor: PALETTE[i], backgroundColor: PALETTE[i], tension: .15}))},
@@ -85,8 +90,8 @@ keys.forEach(k => V[k].years.forEach(y => {
 const tr = {disks: 'диски', servers: 'серверы', infra: 'инфраструктура', migration: 'миграция', energy: 'электроэнергия', space: 'размещение',
   labor: 'персонал', support: 'поддержка', software: 'ПО', storage: 'хранение', backup: 'копия (ice)', operations: 'операции', egress: 'трафик', channel: 'канал'};
 new Chart(document.getElementById('struct'), {type: 'bar',
-  data: {labels: keys.map(k => names[k]), datasets: Object.keys(comp).map((c, i) => ({label: tr[c] || c, data: keys.map(k => comp[c][k] || 0), backgroundColor: PALETTE.concat(PALETTE)[i]}))},
-  options: {maintainAspectRatio: false, scales: {x: {stacked: true, ticks: {callback: function(v) { return this.getLabelForValue(v).split(' ')[0]; }}}, y: {stacked: true, ticks: {callback: v => (v / 1e6).toFixed(0) + ' млн'}}},
+  data: {labels: keys.map(k => short[k]), datasets: Object.keys(comp).map((c, i) => ({label: tr[c] || c, data: keys.map(k => comp[c][k] || 0), backgroundColor: PALETTE_WIDE[i % PALETTE_WIDE.length]}))},
+  options: {maintainAspectRatio: false, scales: {x: {stacked: true}, y: {stacked: true, ticks: {callback: v => (v / 1e6).toFixed(0) + ' млн'}}},
     plugins: {tooltip: {callbacks: {label: c => c.dataset.label + ': ' + rub(c.parsed.y)}}}}});
 const S = {{ sens.rows|tojson }};
 const base = {{ sens.base_diff|tojson }};

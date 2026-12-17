@@ -23,3 +23,5 @@ h2, .h2 { font-size: 1.15rem; font-weight: 600; color: #17393b; }
 .small-muted { color: #6c7a7b; font-size: .85rem; }
 .param-group legend { font-size: 1rem; font-weight: 600; color: #23484a; }
 code.hash { font-size: .75rem; }
+.app-nav .nav-link { white-space: nowrap; padding-left: .55rem; padding-right: .55rem; }
+.app-nav .navbar-text { white-space: nowrap; }

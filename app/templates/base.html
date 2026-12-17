@@ -11,7 +11,7 @@
 <body>
 {% if current_user.is_authenticated %}
 {% set r = current_user.role %}
-<nav class="navbar navbar-expand-lg navbar-dark app-nav">
+<nav class="navbar navbar-expand-xl navbar-dark app-nav">
   <div class="container-fluid">
     <a class="navbar-brand fw-semibold" href="{{ url_for('main.dashboard') }}">TCO&nbsp;Storage</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
@@ -46,7 +46,7 @@
         {% endif %}
         <li class="nav-item"><a class="nav-link" href="{{ url_for('main.about') }}">Об авторе</a></li>
       </ul>
-      <span class="navbar-text me-3 small">{{ current_user.full_name }} · {{ current_user.role_title }}</span>
+      <span class="navbar-text me-3 small" title="{{ current_user.full_name }}">{{ current_user.login }} · {{ current_user.role_title }}</span>
       <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-sm btn-outline-light">Выйти</button>
