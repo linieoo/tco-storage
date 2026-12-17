@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="auth-box card p-4">
+  <h1 class="mb-1">TCO Storage</h1>
+  <p class="small-muted">Оценка совокупной стоимости владения локальным и облачным хранилищем</p>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label">Логин</label>
+      <input name="login" class="form-control" value="{{ login }}" required autofocus maxlength="64"></div>
+    <div class="mb-3"><label class="form-label">Пароль</label>
+      <input name="password" type="password" class="form-control" required></div>
+    <button class="btn btn-accent w-100">Войти</button>
+  </form>
+  <p class="mt-3 mb-0 small">Нет учётной записи? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
+</div>
+{% endblock %}

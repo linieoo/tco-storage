@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Ошибка {{ code }}{% endblock %}
+{% block content %}
+<div class="card p-4 mx-auto mt-4" style="max-width:640px">
+  <div class="display-5 fw-bold text-secondary">{{ code }}</div>
+  <h1 class="mt-2">{{ title }}</h1>
+  <p class="mb-3">{{ hint }}</p>
+  <a class="btn btn-accent" href="{{ url_for('main.dashboard') }}">На главную</a>
+  <a class="btn btn-outline-secondary" href="javascript:history.back()">Назад</a>
+</div>
+{% endblock %}

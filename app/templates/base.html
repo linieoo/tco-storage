@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TCO хранилища{% endblock %} — TCO Storage</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+</head>
+<body>
+{% if current_user.is_authenticated %}
+{% set r = current_user.role %}
+<nav class="navbar navbar-expand-lg navbar-dark app-nav">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-semibold" href="{{ url_for('main.dashboard') }}">TCO&nbsp;Storage</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.dashboard') }}">Дашборд</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('objects.index') }}">Объекты данных</a></li>
+        {% if r in ('admin', 'steward') %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('sources.index') }}">Источники</a></li>
+        {% endif %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">Анализ</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{{ url_for('analysis.redundancy') }}">Избыточность и тёмные данные</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('analysis.metrics') }}">Метрики экологичности</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">TCO</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{{ url_for('tco.index') }}">Сценарии расчёта</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('tco.tariffs') }}">Тарифы облаков</a></li>
+          </ul>
+        </li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('lifecycle.index') }}">Жизненный цикл</a></li>
+        {% if r == 'admin' %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('backups.index') }}">Резервные копии</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('admin.users') }}">Пользователи</a></li>
+        {% endif %}
+        {% if r in ('admin', 'auditor') %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('audit.index') }}">Журнал</a></li>
+        {% endif %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.about') }}">Об авторе</a></li>
+      </ul>
+      <span class="navbar-text me-3 small">{{ current_user.full_name }} · {{ current_user.role_title }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-light">Выйти</button>
+      </form>
+    </div>
+  </div>
+</nav>
+{% endif %}
+<main class="container-fluid py-3 px-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
